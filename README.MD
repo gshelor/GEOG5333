@@ -1,0 +1,1 @@
+This repository contains code and work done for GEOG 5333: Remote Sensing when I took the course at Oklahoma State University as a PhD student.
