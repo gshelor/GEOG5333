@@ -1,0 +1,201 @@
+---
+title: "GEOG 5333 Lab 3"
+author: Griffin Shelor
+format: 
+    typst:
+        margin:
+            x: 1in
+            y: 1in
+---
+
+```{python}
+import polars as pl
+import os
+import matplotlib.pyplot as plt
+import seaborn as sbn
+import numpy as np
+from sklearn.linear_model import LinearRegression
+```
+
+
+# Part 1 and Part 2
+```{python}
+### reading in an excel file
+SorghumSpectral = pl.read_excel("Labs/Lab3/Lab3Data/Spectral_data_All_2016_Data.xlsx")
+### renaming columns because columns shouldn't start with numbers or have spaces
+SorghumSpectral = SorghumSpectral.rename(lambda col_name: "ref_" + col_name)
+### renaming leaf number column because it was easier to rename all columns at once before because leaf number is the only non-reflectance column
+SorghumSpectral = SorghumSpectral.rename({"ref_Leaf number": "leaf_number"})
+
+### calculating spectral indices specified in lab instructions
+SorghumSpectral = SorghumSpectral.with_columns(
+    (pl.col("ref_850") / pl.col("ref_650")).alias("simple_ratio"),
+    ((pl.col("ref_850") - pl.col("ref_650")) / (pl.col("ref_850") + pl.col("ref_650"))).alias("NDVI"),
+    ((pl.col("ref_850") / pl.col("ref_705")) - 1).alias("RECI"),
+    (pl.col("ref_900") / pl.col("ref_970")).alias("water_index")
+)
+
+### reading in chlorophyll content
+ChlContent = pl.read_excel("Labs/Lab3/Lab3Data/Chlo_All_2016_Data.xlsx")
+ChlContent = ChlContent.rename({"Leaf Number": "leaf_number", "Chlorophyll (micro g/cm2)": "chlo_microg_cm2"})
+
+### joining sorghum and chlorophyll dfs
+SorghumChlo = SorghumSpectral.join(ChlContent, on = "leaf_number")
+```
+
+
+# Part 3
+```{python}
+##### Calculating R^2 to explore which spectral index is a better indicator of chlorophyll content #####
+### simple ratio first
+### identifying x and y
+SR_x = np.array(SorghumChlo['simple_ratio']).reshape(-1,1)
+y = SorghumChlo['chlo_microg_cm2']
+### initializing linear mode
+SR_lm = LinearRegression()
+SR_fit = SR_lm.fit(SR_x, y)
+### calculating R^2
+SR_R2 = SR_fit.score(SR_x, y)
+# print(SR_R2)
+
+### NDVI
+### identifying x and y
+NDVI_x = np.array(SorghumChlo['NDVI']).reshape(-1,1)
+# y = SorghumChlo['chlo_microg_cm2']
+### initializing linear mode
+NDVI_lm = LinearRegression()
+NDVI_fit = NDVI_lm.fit(NDVI_x, y)
+### calculating R^2
+NDVI_R2 = NDVI_fit.score(NDVI_x, y)
+# print(SR_R2)
+
+### Red Edge Chlorophyll Index
+### identifying x and y
+RECI_x = np.array(SorghumChlo['RECI']).reshape(-1,1)
+# y = SorghumChlo['chlo_microg_cm2']
+### initializing linear mode
+RECI_lm = LinearRegression()
+RECI_fit = RECI_lm.fit(RECI_x, y)
+### calculating R^2
+RECI_R2 = RECI_fit.score(RECI_x, y)
+# print(SR_R2)
+
+### simple ratio first
+### identifying x and y
+Water_x = np.array(SorghumChlo['water_index']).reshape(-1,1)
+# y = SorghumChlo['chlo_microg_cm2']
+### initializing linear mode
+Water_lm = LinearRegression()
+Water_fit = Water_lm.fit(Water_x, y)
+### calculating R^2
+Water_R2 = Water_fit.score(Water_x, y)
+# print(SR_R2)
+
+### Making scatterplots
+## simple ratio
+sr_ax = sbn.scatterplot(
+    data = SorghumChlo,
+    x = "simple_ratio",
+    y = "chlo_microg_cm2",
+    # hue = "",
+    # palette = "colorblind",
+    # style = "oakleaf_ref",
+    s = 25
+)
+### adding labels and title to help make plot more interpretable
+plt.xlabel("Simple Ratio")
+plt.ylabel("Chlorophyll Content (micro g / cm^2)")
+plt.title("Chlorophyll Content vs Simple Ratio Index Values")
+plt.grid(False)
+plt.show()
+plt.close()
+
+### NDVI plot
+NDVI_ax = sbn.scatterplot(
+    data = SorghumChlo,
+    x = "NDVI",
+    y = "chlo_microg_cm2",
+    # hue = "",
+    # palette = "colorblind",
+    # style = "oakleaf_ref",
+    s = 25
+)
+### adding legends, labels, title, and grid marks to help make plot more interpretable
+
+plt.xlabel("NDVI")
+plt.ylabel("Chlorophyll Content (micro g / cm^2)")
+plt.title("Chlorophyll Content vs NDVI Values")
+# plt.legend(title = "Oak Leaf Types", labels = ["Fresh Oak", "Dry Oak", "Dead Oak"])
+plt.grid(False)
+plt.show()
+plt.close()
+
+### Red Edge Chlorophyll Index Plot
+RECI_ax = sbn.scatterplot(
+    data = SorghumChlo,
+    x = "RECI",
+    y = "chlo_microg_cm2",
+    # hue = "",
+    # palette = "colorblind",
+    # style = "oakleaf_ref",
+    s = 25
+)
+### adding legends, labels, title, and grid marks to help make plot more interpretable
+
+plt.xlabel("Red Edge Chlorophyll Index")
+plt.ylabel("Chlorophyll Content (micro g / cm^2)")
+plt.title("Chlorophyll Content vs Red Edge Chlorophyll Index Values")
+# plt.legend(title = "Oak Leaf Types", labels = ["Fresh Oak", "Dry Oak", "Dead Oak"])
+plt.grid(False)
+plt.show()
+plt.close()
+
+### Water Index plot
+water_ax = sbn.scatterplot(
+    data = SorghumChlo,
+    x = "water_index",
+    y = "chlo_microg_cm2",
+    # hue = "",
+    # palette = "colorblind",
+    # style = "oakleaf_ref",
+    s = 25
+)
+### adding legends, labels, title, and grid marks to help make plot more interpretable
+
+plt.xlabel("Water Index")
+plt.ylabel("Chlorophyll Content (micro g / cm^2)")
+plt.title("Chlorophyll Content vs Water Index Values")
+# plt.legend(title = "Oak Leaf Types", labels = ["Fresh Oak", "Dry Oak", "Dead Oak"])
+plt.grid(False)
+plt.show()
+plt.close()
+```
+
+```{python}
+#| echo: false
+print(f"Simple Ratio R2 value: {SR_R2}")
+print(f"NDVI R2 value: {NDVI_R2}")
+print(f"Red Edge Chlorophyll Index R2 value: {RECI_R2}")
+print(f"Water Index R2 value: {Water_R2}")
+```
+
+
+# Questions
+
+## Question 1
+A vegetation index is a value calculated with some sort of mathematical operation or multiple operations using reflectance values from multiple bands from the same remote sensing sensor. This final value then indicates something about the health of the plant being observed by the sensor.
+
+## Question 2
+Chlorophyll content significantly affects reflectance in the visible range of the electromagnetic spectrum. As chlorophyll content increases, more radiation in this range is absorbed, meaning reflectance is lower. As chlorophyll content decreases, absorption also decreases, and reflectance is higher. Chlorophyll's impact on reflectance in the other ranges is less significant, though reflectance is typically higher in the NIR range when chlorophyll content is lower due to less energy being absorbed. Reflectance in the MIR region is more influenced by water content than by chlorophyll content.
+
+## Question 3
+Simple Ratio does a moderately ok job of estimating chlorophyll content. While there is a somewhat clear and positive trend in the scatterplot, there are outliers where the Simple Ratio value is near the middle of the range of SR values, but the chlorophyll content is very high. It also seems that high SR values stop reflecting increases in chlorophyll content around a SR value of 9 or so. This is supported by the R^2 value between Simple Ratio and chlorophyll content being approximately 0.4.
+
+NDVI appears to do a slightly better job than Simple Ratio, though it seems the relationship between NDVI and chlorophyll content may not necessarily be linear. This is complicated by the face that higher NDVI values (>= 0.75) can be associated with a wide range of chlorophyll content values. The evidence of an overall trend that does not fully explain the relationship is supported by the R^2 of 0.45.
+
+Red Edge Chlorophyll Index (RECI) does a very good job of estimating chlorophyll content. The trend in the scatterplot is clear and linear and while there do appear to by slightly larger residuals as RECI values increase, they are smaller than the errors shown in the plots for the other indices. The R^2 value is also much higher for RECI, with 0.8 indicating strong explanitory power between RECI and chlorophyll content.
+
+Water Index does an abysmal job at predicting chlorophyll content. There is no clear relationship in the scatterplot and the R^2 value is near 0, indicating barely any explanatory power.
+
+## Question 4
+Water Index is the weakest index for estimating chlorophyll content. This is because of the weak relationship shown by modeling chlorophyll content with Water Index, resulting in an R^2 value of nearly 0. Water Index can also be basically any value (within our dataset, anyway) and chlorophyll content can seemingly be any number within the full range of its values within our dataset. There are points with similar Water Index values that have chlorophyll contents of 5 and 20 micrograms/cm^2, indicating leaves similar in their Water Index can vary wildly in their chlorophyll content, making any model built with Water Index practically useless.

@@ -1,0 +1,166 @@
+---
+title: "GEOG 5333 Lab 2"
+author: Griffin Shelor
+format: 
+    typst:
+        margin:
+            x: 1in
+            y: 1in
+---
+
+```{r}
+### loading packages
+library(pacman)
+p_load(here, tidyverse, gt, gtExtras, RColorBrewer, webshot2)
+```
+
+# Part 1
+```{r}
+### reading in data
+Leaves_ref <- read_csv(here("Labs", "Lab1", "Lab1FinalLeaves.csv"))
+Soils_ref <- read_csv(here("Labs", "Lab1", "Lab1FinalSoils.csv"))
+```
+
+
+```{r}
+### first, identifying indices (row in df) which correspond with appropriate bands
+leaf_red_band <- which(Leaves_ref$Wavelength == 650.13)
+leaf_NIR_band <- which(Leaves_ref$Wavelength == 849.92)
+### probably the same band for both types but I'm going to make sure
+soil_red_band <- which(Soils_ref$Wavelength == 650.13)
+soil_NIR_band <- which(Soils_ref$Wavelength == 849.92)
+
+### creating dfs to store NDVI values
+## inserting dummy value for NDVI to be replaced later
+Leaves_NDVI <- data.frame(surface_type = c("Fresh Sycamore", "Dry Sycamore", "Brown Sycamore", "Fresh Oak", "Dry Oak", "Dead Oak"),
+                        NDVI = rep(-999, 6))
+
+Soils_NDVI = data.frame(surface_type = c("Light Dry Soil", "Dark Dry Soil", "Light Wet Soil", "Dark Wet Soil"),
+                        NDVI = rep(-999, 4))
+
+
+### calculating NDVI values
+Leaves_NDVI$NDVI[1] = (Leaves_ref$fresh_sycamore_ref[leaf_NIR_band] - Leaves_ref$fresh_sycamore_ref[leaf_red_band]) / (Leaves_ref$fresh_sycamore_ref[leaf_NIR_band] + Leaves_ref$fresh_sycamore_ref[leaf_red_band])
+Leaves_NDVI$NDVI[2] = (Leaves_ref$dry_sycamore_ref[leaf_NIR_band] - Leaves_ref$dry_sycamore_ref[leaf_red_band]) / (Leaves_ref$dry_sycamore_ref[leaf_NIR_band] + Leaves_ref$dry_sycamore_ref[leaf_red_band])
+Leaves_NDVI$NDVI[3] = (Leaves_ref$brown_sycamore_ref[leaf_NIR_band] - Leaves_ref$brown_sycamore_ref[leaf_red_band]) / (Leaves_ref$brown_sycamore_ref[leaf_NIR_band] + Leaves_ref$brown_sycamore_ref[leaf_red_band])
+Leaves_NDVI$NDVI[4] = (Leaves_ref$fresh_oak_ref[leaf_NIR_band] - Leaves_ref$fresh_oak_ref[leaf_red_band]) / (Leaves_ref$fresh_oak_ref[leaf_NIR_band] + Leaves_ref$fresh_oak_ref[leaf_red_band])
+Leaves_NDVI$NDVI[5] = (Leaves_ref$dry_oak_ref[leaf_NIR_band] - Leaves_ref$dry_oak_ref[leaf_red_band]) / (Leaves_ref$dry_oak_ref[leaf_NIR_band] + Leaves_ref$dry_oak_ref[leaf_red_band])
+Leaves_NDVI$NDVI[6] = (Leaves_ref$dead_oak_ref[leaf_NIR_band] - Leaves_ref$dead_oak_ref[leaf_red_band]) / (Leaves_ref$dead_oak_ref[leaf_NIR_band] + Leaves_ref$dead_oak_ref[leaf_red_band])
+
+Soils_NDVI$NDVI[1] = (Soils_ref$light_dry_soil_ref[soil_NIR_band] - Soils_ref$light_dry_soil_ref[soil_red_band]) / (Soils_ref$light_dry_soil_ref[soil_NIR_band] + Soils_ref$light_dry_soil_ref[soil_red_band])
+Soils_NDVI$NDVI[2] = (Soils_ref$dark_dry_soil_ref[soil_NIR_band] - Soils_ref$dark_dry_soil_ref[soil_red_band]) / (Soils_ref$dark_dry_soil_ref[soil_NIR_band] + Soils_ref$dark_dry_soil_ref[soil_red_band])
+Soils_NDVI$NDVI[3] = (Soils_ref$light_wet_soil_ref[soil_NIR_band] - Soils_ref$light_wet_soil_ref[soil_red_band]) / (Soils_ref$light_wet_soil_ref[soil_NIR_band] + Soils_ref$light_wet_soil_ref[soil_red_band])
+Soils_NDVI$NDVI[4] = (Soils_ref$dark_wet_soil_ref[soil_NIR_band] - Soils_ref$dark_wet_soil_ref[soil_red_band]) / (Soils_ref$dark_wet_soil_ref[soil_NIR_band] + Soils_ref$dark_wet_soil_ref[soil_red_band])
+```
+
+```{r}
+### making table of NDVI values
+All_NDVI <- rbind(Leaves_NDVI, Soils_NDVI) |>
+    arrange(desc(NDVI))
+
+
+NDVI_gt <- All_NDVI |>
+    gt() |>
+    gt_theme_538() |>
+    tab_header(
+      title = "NDVI Values for Different Materials", # ...with this title
+      subtitle = "")  |>  # and this subtitle
+    fmt_number( # A column (numeric data)
+      columns = c(NDVI),
+      decimals = 2
+    ) |>
+    data_color(
+      columns = c(NDVI),
+      fn = scales::col_numeric( # <- bc it's numeric
+        palette = brewer.pal(11, "PRGn"), # A color scheme (gradient)
+        domain = c(), # Column scale endpoints
+        reverse = FALSE
+      )
+    ) |>
+    cols_label(surface_type = "Material", NDVI = "NDVI") |> # Update labels
+    tab_footnote(
+      footnote = "NDVI values rounded to 2 decimal places"
+    )
+
+### commenting this out after I've run it once because for some reason it won't render in the pdf itself
+# NDVI_gt
+# gtsave(NDVI_gt, here("Labs", "Lab2", "Plots", "Lab2NDVI.png"))
+```
+
+![NDVI Values for Different Leaf and Soil Materials](Plots/Lab2NDVI.png){width=50%}
+
+
+# Part 2
+```{r}
+### reading in csvs from Prozpect
+SoybeanNominal <- read_csv(here("Labs", "Lab2", "Lab2Data", "SoybeanNominal.csv"), skip = 5) |>
+  mutate(spectrum_label = "Nominal")
+Soybean150chl <- read_csv(here("Labs", "Lab2", "Lab2Data", "Soybean_150chl.csv"), skip = 5) |>
+  mutate(spectrum_label = "Profile 3 (Chl = 150)")
+Soybean50chl <- read_csv(here("Labs", "Lab2", "Lab2Data", "Soybean_50chl.csv"), skip = 5) |>
+  mutate(spectrum_label = "Profile 2 (Chl = 50)")
+Soybean02WC <- read_csv(here("Labs", "Lab2", "Lab2Data", "Soybean_02WC.csv"), skip = 5) |>
+  mutate(spectrum_label = "Profile 5 (Cw = 0.02)")
+Soybean01WC <- read_csv(here("Labs", "Lab2", "Lab2Data", "Soybean_01WC.csv"), skip = 5) |>
+  mutate(spectrum_label = "Profile 4 (Cw = 0.01)")
+
+### changing colnames so I can bind the dfs together
+colnames(SoybeanNominal) <- c("WaveL", "reflectance", "spectrum_label")
+colnames(Soybean150chl) <- c("WaveL", "reflectance", "spectrum_label")
+colnames(Soybean50chl) <- c("WaveL", "reflectance", "spectrum_label")
+colnames(Soybean02WC) <- c("WaveL", "reflectance", "spectrum_label")
+colnames(Soybean01WC) <- c("WaveL", "reflectance", "spectrum_label")
+
+### listing dfs before merging
+SoybeanChlRefs <- rbind(SoybeanNominal, rbind(Soybean150chl, Soybean50chl))
+
+SoybeanWCRefs <- rbind(SoybeanNominal, Soybean02WC, Soybean01WC)
+
+```
+
+
+```{r}
+### making plot of reflectances for the default and chlorophyll-adjusted spectra by wavelength
+Chl_plot <- ggplot(data = SoybeanChlRefs, mapping = aes(x = WaveL, y = reflectance, group = spectrum_label, color = spectrum_label)) +
+  theme_bw() +
+  geom_line() +
+  # geom_line(mapping = aes(y = reflectance, color = "reflectance")) +
+  # geom_line(mapping = aes(y = chl150_ref), color = "dodgerblue") +
+  # geom_line(mapping = aes(y = chl50_ref), color = "orange") +
+  ggtitle(label = "Reflectances for Spectra 1-3 from Prozpect") +
+  xlab("Wavelength (nm)") +
+  ylab("Reflectance") +
+  labs(color = "Spectrum", caption = "Figure 2") +
+  theme(plot.title = element_text(hjust = 0.5))
+
+Chl_plot
+
+
+### making plot of reflectances for default and water content-adjusted spectra
+WC_plot <- ggplot(data = SoybeanWCRefs, mapping = aes(x = WaveL, y = reflectance, group = spectrum_label, color = spectrum_label)) +
+  theme_bw() +
+  geom_line() +
+  ggtitle(label = "Reflectances for Spectra 1, 4, and 5 from Prozpect") +
+  xlab("Wavelength (nm)") +
+  ylab("Reflectance") +
+  labs(color = "Spectrum", caption = "Figure 3") +
+  theme(plot.title = element_text(hjust = 0.5))
+
+WC_plot
+
+```
+
+
+# Questions
+
+## Question 1
+The NDVI value for fresh sycamore is 0.89, while the NDVI value for brown sycamore is 0.7. The brown sycamore's NDVI value is notably lower than that of fresh sycamore, which is likely due to the increased amount of chlorophyll in fresh sycamore, causing it to be more absorbant in the vidible range of the electromagnetic spectrum. Fresh sycamore likely also has a higher NDVI due to having healthier internal leaf structure, which would cause its spongy mesophyll to reflect more energy from the NIR portion of the electromagnetic spectrum. This same phenomenon is observed in fresh and dead oak to an even stronger degree, with fresh oak having the highest NDVI value for all of these materials at 0.96 while dead oak has an NDVI of 0.27. The dead oak likely has no chlorophyll or leaf structure, so there is little left to absorb radiation from the visible region.
+
+## Question 2
+The NDVI values for the soil and vegetation surfaces contrast significantly. The vegetation has much higher NDVI values because the chlorophyll in the leaves is much more absorbant in the visible range compared to any component of the different soils. The soil also has different factors which all impact its reflectance, including mineral composition, organic matter content, soil texture, and water content. The way that these all interact results in reflectances that generally are not as high in the NIR region compared to reflectances in vegetation such as leaves. This causes the NDVI to be lower too, since the top part of the formula is subtracting red reflectance from NIR reflectance.
+
+## Question 3
+Chlorophyll content affects reflectance by absorbing more radiation with wavelengths in the visible range (~400-700 nm). This is demonstrated by reflectance increasing when there is less chlorophyll present and decreasing when there is more chlorophyll content (Figure 2). The visible region is affected much more than any other region, with a very small difference in the profiles noticable around 750 nm in the NIR region.
+
+## Question 4
+Water content affects reflectance most by increasing absorption throughout the spectrum but most noticable in the middle infrared region of the spectrum. This is demonstrated by the profile with lowest water content, profile 4, being the most reflective in the MIR region while the profile with the highest water content, profile 5, shows the lowest reflectance in the MIR region (Figure 3). The middle infrared region is the region most affected by changes in water content, as demonstrated by the largest differences in reflectance being observed there (Figure 3).
